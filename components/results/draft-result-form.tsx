@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,9 @@ type StudentOption = {
   firstName: string;
   lastName: string;
   admissionNumber: string;
+  classId: string;
   class: {
+    id: string;
     name: string;
   };
 };
@@ -34,10 +36,16 @@ type SubjectOption = {
   name: string;
 };
 
+type ClassSubjectOption = {
+  classId: string;
+  subjectId: string;
+  subject: SubjectOption;
+};
+
 type DraftResultFormProps = {
   students: StudentOption[];
   academicYears: AcademicYearOption[];
-  subjects: SubjectOption[];
+  classSubjects: ClassSubjectOption[];
 };
 
 const initialState: SaveDraftState = {
@@ -58,10 +66,23 @@ function SubmitButton() {
 export function DraftResultForm({
   students,
   academicYears,
-  subjects
+  classSubjects
 }: DraftResultFormProps) {
   const [state, formAction] = useActionState(saveDraftResult, initialState);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
   const firstAcademicYear = academicYears[0];
+  const selectedStudent = students.find(
+    (student) => student.id === selectedStudentId
+  );
+  const subjects = useMemo(() => {
+    if (!selectedStudent) {
+      return [];
+    }
+
+    return classSubjects
+      .filter((classSubject) => classSubject.classId === selectedStudent.classId)
+      .map((classSubject) => classSubject.subject);
+  }, [classSubjects, selectedStudent]);
 
   return (
     <form action={formAction} className="space-y-6 rounded-lg border bg-card p-5">
@@ -86,7 +107,9 @@ export function DraftResultForm({
             className="h-11 w-full rounded-md border bg-background px-3 text-sm"
             id="studentId"
             name="studentId"
+            onChange={(event) => setSelectedStudentId(event.target.value)}
             required
+            value={selectedStudentId}
           >
             <option value="">Select student</option>
             {students.map((student) => (
@@ -145,7 +168,7 @@ export function DraftResultForm({
           </div>
 
           <div className="divide-y">
-          {subjects.map((subject) => (
+          {subjects.length ? subjects.map((subject) => (
             <div
               className="grid grid-cols-[1fr_120px_120px_120px]"
               key={subject.id}
@@ -182,7 +205,11 @@ export function DraftResultForm({
                 required
               />
             </div>
-          ))}
+          )) : (
+            <div className="px-4 py-6 text-sm text-muted-foreground">
+              Select a student to load the subjects assigned to that student&apos;s class.
+            </div>
+          )}
           </div>
         </div>
       </div>

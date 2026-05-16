@@ -2,6 +2,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { ReportCardDocument } from "@/components/pdf/report-card-document";
+import { writeAuditLog } from "@/lib/audit";
 import { getPublishedResultForParent } from "@/lib/parent/access";
 
 export const runtime = "nodejs";
@@ -25,6 +26,20 @@ export async function GET(_request: Request, { params }: ReportCardRouteProps) {
   if (!result) {
     return NextResponse.json({ error: "Result not found" }, { status: 404 });
   }
+
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "PDF_DOWNLOADED",
+    entity: "Result",
+    entityId: result.id,
+    metadata: {
+      studentId: result.student.id,
+      academicYear: result.academicYear.name,
+      term: result.term.name
+    },
+    ipAddress: _request.headers.get("x-forwarded-for"),
+    userAgent: _request.headers.get("user-agent")
+  });
 
   const pdf = await renderToBuffer(<ReportCardDocument result={result} />);
   const filename = `${result.student.admissionNumber}-${result.term.name}-report-card.pdf`
