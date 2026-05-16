@@ -13,7 +13,8 @@
     "prisma:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "results:purge-versions": "tsx scripts/purge-result-versions.ts",
-    "results:recalculate": "tsx scripts/recalculate-results.ts"
+    "results:recalculate": "tsx scripts/recalculate-results.ts",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/backup-postgres.ps1"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { DraftResultForm } from "@/components/results/draft-result-form";
+import { TeacherClassWorkspace } from "@/components/results/teacher-class-workspace";
 import { Button } from "@/components/ui/button";
 import { submitDraftResult } from "@/app/dashboard/workflow-actions";
 
@@ -16,7 +16,7 @@ export default async function TeacherDashboardPage() {
     redirect("/dashboard");
   }
 
-  const [students, academicYears, subjects, drafts] = await Promise.all([
+  const [students, academicYears, classSubjects, classes, drafts] = await Promise.all([
     prisma.student.findMany({
       include: { class: true },
       orderBy: [{ class: { name: "asc" } }, { lastName: "asc" }]
@@ -25,7 +25,14 @@ export default async function TeacherDashboardPage() {
       include: { terms: { orderBy: { startsAt: "asc" } } },
       orderBy: { startsAt: "desc" }
     }),
-    prisma.subject.findMany({ orderBy: { name: "asc" } }),
+    prisma.classSubject.findMany({
+      include: {
+        class: true,
+        subject: true
+      },
+      orderBy: [{ class: { name: "asc" } }, { subject: { name: "asc" } }]
+    }),
+    prisma.schoolClass.findMany({ orderBy: { name: "asc" } }),
     prisma.result.findMany({
       where: {
         createdById: session.user.id,
@@ -53,10 +60,11 @@ export default async function TeacherDashboardPage() {
           </p>
         </header>
 
-        <DraftResultForm
+        <TeacherClassWorkspace
+          classes={classes}
           students={students}
           academicYears={academicYears}
-          subjects={subjects}
+          classSubjects={classSubjects}
         />
 
         <section className="rounded-lg border bg-card p-5">

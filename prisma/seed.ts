@@ -110,10 +110,24 @@ async function main() {
   }
 
   for (const subject of ["Mathematics", "English Language", "Basic Science"]) {
-    await prisma.subject.upsert({
+    const savedSubject = await prisma.subject.upsert({
       where: { name: subject },
       update: {},
       create: { name: subject }
+    });
+
+    await prisma.classSubject.upsert({
+      where: {
+        classId_subjectId: {
+          classId: primaryFive.id,
+          subjectId: savedSubject.id
+        }
+      },
+      update: {},
+      create: {
+        classId: primaryFive.id,
+        subjectId: savedSubject.id
+      }
     });
   }
 

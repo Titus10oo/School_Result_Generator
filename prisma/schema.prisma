@@ -23,6 +23,22 @@ enum ResultStatus {
   REJECTED
 }
 
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILURE
+  RESULT_DRAFT_SAVED
+  RESULT_SUBMITTED
+  RESULT_REVIEWED
+  RESULT_REJECTED
+  RESULT_PUBLISHED
+  RESULT_REMARK_UPDATED
+  RESULT_PUBLISHED_EDITED
+  PDF_DOWNLOADED
+  CLASS_CREATED
+  SUBJECT_ADDED_TO_CLASS
+  STUDENT_ADDED_TO_CLASS
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String
@@ -42,6 +58,8 @@ model User {
   publishedResults Result[] @relation("ResultPublishedBy")
   statusEvents ResultStatusEvent[]
   parentStudents ParentStudent[]
+  auditLogs AuditLog[]
+  createdClassSubjects ClassSubject[]
 }
 
 model Account {
@@ -115,6 +133,7 @@ model SchoolClass {
 
   students Student[]
   results  Result[]
+  subjects ClassSubject[]
 }
 
 model Student {
@@ -152,6 +171,23 @@ model Subject {
   updatedAt DateTime @updatedAt
 
   resultScores ResultSubjectScore[]
+  classes ClassSubject[]
+}
+
+model ClassSubject {
+  id        String   @id @default(cuid())
+  classId   String
+  subjectId String
+  createdById String?
+  createdAt DateTime @default(now())
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([classId, subjectId])
+  @@index([classId])
+  @@index([subjectId])
 }
 
 model Result {
@@ -244,4 +280,23 @@ model ResultStatusEvent {
 
   @@index([resultId])
   @@index([actorId])
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  actorId   String?
+  action    AuditAction
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime    @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([entity, entityId])
+  @@index([createdAt])
 }

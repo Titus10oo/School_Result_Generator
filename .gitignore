@@ -7,3 +7,4 @@ dist
 *.log
 tsconfig.tsbuildinfo
 prisma/dev.db
+backups/

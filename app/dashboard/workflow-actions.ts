@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { writeAuditLog } from "@/lib/audit";
 import { isReviewerRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/prisma";
 import {
@@ -62,6 +63,13 @@ export async function submitDraftResult(formData: FormData) {
     })
   ]);
 
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "RESULT_SUBMITTED",
+    entity: "Result",
+    entityId: result.id
+  });
+
   revalidatePath("/dashboard/teacher");
   revalidatePath("/dashboard/review");
 }
@@ -107,6 +115,14 @@ export async function reviewResultAction(formData: FormData) {
       })
     ]);
 
+    await writeAuditLog({
+      actorId: session.user.id,
+      action: "RESULT_REJECTED",
+      entity: "Result",
+      entityId: result.id,
+      metadata: { note: note || "Rejected for correction." }
+    });
+
     revalidatePath("/dashboard/review");
     revalidatePath(`/dashboard/review/${result.id}`);
     return;
@@ -132,6 +148,14 @@ export async function reviewResultAction(formData: FormData) {
       }
     })
   ]);
+
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "RESULT_REVIEWED",
+    entity: "Result",
+    entityId: result.id,
+    metadata: { note: note || "Reviewed and approved." }
+  });
 
   revalidatePath("/dashboard/review");
   revalidatePath(`/dashboard/review/${result.id}`);
@@ -174,6 +198,13 @@ export async function publishResultAction(formData: FormData) {
     })
   ]);
 
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "RESULT_PUBLISHED",
+    entity: "Result",
+    entityId: result.id
+  });
+
   revalidatePath("/dashboard/review");
   revalidatePath(`/dashboard/review/${result.id}`);
 }
@@ -214,6 +245,13 @@ export async function saveReviewerRemark(
       }
     })
   ]);
+
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "RESULT_REMARK_UPDATED",
+    entity: "Result",
+    entityId: result.id
+  });
 
   revalidatePath(`/dashboard/review/${result.id}`);
   return ok("Teacher remarks updated.");
@@ -314,6 +352,14 @@ export async function savePublishedResultEdits(
       }
     })
   ]);
+
+  await writeAuditLog({
+    actorId: session.user.id,
+    action: "RESULT_PUBLISHED_EDITED",
+    entity: "Result",
+    entityId: result.id,
+    metadata: { previousVersionExpiresInDays: 21 }
+  });
 
   await recalculateClassRankings(
     prisma,
