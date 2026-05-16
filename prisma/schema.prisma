@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TEACHER
+  ADMIN
+  PROPRIETOR
+  DIRECTOR
+  PARENT
+}
+
+enum ResultStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+  PUBLISHED
+  REJECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  role          Role
+  isActive      Boolean   @default(true)
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  createdResults Result[] @relation("ResultCreatedBy")
+  reviewedResults Result[] @relation("ResultReviewedBy")
+  publishedResults Result[] @relation("ResultPublishedBy")
+  statusEvents ResultStatusEvent[]
+  parentStudents ParentStudent[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  startsAt  DateTime
+  endsAt    DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  terms     Term[]
+  results   Result[]
+}
+
+model Term {
+  id             String   @id @default(cuid())
+  name           String
+  academicYearId String
+  startsAt       DateTime
+  endsAt         DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  results      Result[]
+
+  @@unique([name, academicYearId])
+}
+
+model SchoolClass {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  students Student[]
+  results  Result[]
+}
+
+model Student {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  admissionNumber String @unique
+  classId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  results Result[]
+  parents ParentStudent[]
+}
+
+model ParentStudent {
+  id        String   @id @default(cuid())
+  parentId  String
+  studentId String
+  createdAt DateTime @default(now())
+
+  parent  User    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([parentId])
+  @@index([studentId])
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resultScores ResultSubjectScore[]
+}
+
+model Result {
+  id             String       @id @default(cuid())
+  status         ResultStatus @default(DRAFT)
+  studentId      String
+  classId        String
+  academicYearId String
+  termId         String
+  createdById    String
+  teacherRemark  String?
+  adminRemark    String?
+  generalComment String?
+  attendancePresent Int?
+  attendanceTotal   Int?
+  conduct        Int?
+  nonAcademic    Json?
+  overallTotal   Int          @default(0)
+  average        Float        @default(0)
+  classRank      Int?
+  finalGrade     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  publishedAt    DateTime?
+  reviewedById   String?
+  publishedById  String?
+  reviewComment  String?
+  rejectionReason String?
+
+  student      Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  class        SchoolClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  term         Term         @relation(fields: [termId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("ResultCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy   User?        @relation("ResultReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  publishedBy  User?        @relation("ResultPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  scores       ResultSubjectScore[]
+  versions     ResultVersion[]
+  statusEvents ResultStatusEvent[]
+
+  @@unique([studentId, academicYearId, termId])
+  @@index([status])
+  @@index([createdById])
+}
+
+model ResultSubjectScore {
+  id               String   @id @default(cuid())
+  resultId         String
+  subjectId        String
+  firstTest        Int
+  secondTest       Int
+  examScore        Int
+  total            Int      @default(0)
+  grade            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  result  Result  @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([resultId, subjectId])
+}
+
+model ResultVersion {
+  id        String   @id @default(cuid())
+  resultId  String
+  snapshot  Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  result Result @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([resultId])
+}
+
+model ResultStatusEvent {
+  id        String       @id @default(cuid())
+  resultId  String
+  from      ResultStatus?
+  to        ResultStatus
+  note      String?
+  actorId   String
+  createdAt DateTime     @default(now())
+
+  result Result @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([resultId])
+  @@index([actorId])
+}

@@ -1,0 +1,10 @@
+ALTER TABLE "ResultSubjectScore"
+ADD COLUMN "firstTest" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "secondTest" INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE "ResultSubjectScore"
+ALTER COLUMN "firstTest" DROP DEFAULT,
+ALTER COLUMN "secondTest" DROP DEFAULT;
+
+ALTER TABLE "ResultSubjectScore"
+DROP COLUMN "continuousAssessment";

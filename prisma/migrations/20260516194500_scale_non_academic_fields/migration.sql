@@ -1,0 +1,6 @@
+ALTER TABLE "Result"
+ALTER COLUMN "conduct" TYPE INTEGER
+USING CASE
+  WHEN "conduct" ~ '^[1-5]$' THEN "conduct"::INTEGER
+  ELSE NULL
+END;

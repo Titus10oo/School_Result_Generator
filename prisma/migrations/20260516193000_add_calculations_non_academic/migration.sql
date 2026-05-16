@@ -1,0 +1,15 @@
+ALTER TABLE "Result"
+ADD COLUMN "adminRemark" TEXT,
+ADD COLUMN "generalComment" TEXT,
+ADD COLUMN "attendancePresent" INTEGER,
+ADD COLUMN "attendanceTotal" INTEGER,
+ADD COLUMN "conduct" TEXT,
+ADD COLUMN "nonAcademic" JSONB,
+ADD COLUMN "overallTotal" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "average" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN "classRank" INTEGER,
+ADD COLUMN "finalGrade" TEXT;
+
+ALTER TABLE "ResultSubjectScore"
+ADD COLUMN "total" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "grade" TEXT;
