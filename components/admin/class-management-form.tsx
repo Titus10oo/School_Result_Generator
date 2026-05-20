@@ -31,7 +31,7 @@ export function ClassManagementForm() {
       <div>
         <h2 className="font-semibold">Create school class</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Admin creates the official class list teachers will use.
+          Proprietor creates the official class list teachers will use.
         </p>
       </div>
 

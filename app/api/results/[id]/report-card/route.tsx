@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { ReportCardDocument } from "@/components/pdf/report-card-document";
 import { writeAuditLog } from "@/lib/audit";
-import { getPublishedResultForParent } from "@/lib/parent/access";
+import { getPublishedResultForStudentUser } from "@/lib/parent/access";
 
 export const runtime = "nodejs";
 
@@ -17,11 +17,11 @@ export async function GET(_request: Request, { params }: ReportCardRouteProps) {
   const session = await auth();
   const { id } = await params;
 
-  if (!session?.user || session.user.role !== "PARENT") {
+  if (!session?.user || session.user.role !== "STUDENT") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const result = await getPublishedResultForParent(id, session.user.id);
+  const result = await getPublishedResultForStudentUser(id, session.user.id);
 
   if (!result) {
     return NextResponse.json({ error: "Result not found" }, { status: 404 });

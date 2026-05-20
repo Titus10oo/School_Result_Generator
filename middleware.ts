@@ -4,7 +4,14 @@ import { getToken } from "next-auth/jwt";
 import type { Role } from "@prisma/client";
 import { canAccessPath } from "@/lib/auth/rbac";
 
-const roles: Role[] = ["TEACHER", "ADMIN", "PROPRIETOR", "DIRECTOR", "PARENT"];
+const roles: Role[] = [
+  "TEACHER",
+  "ADMIN",
+  "PROPRIETOR",
+  "DIRECTOR",
+  "STUDENT",
+  "PARENT"
+];
 
 function toRole(value: unknown): Role | undefined {
   return roles.includes(value as Role) ? (value as Role) : undefined;

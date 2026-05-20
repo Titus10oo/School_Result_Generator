@@ -1,30 +1,15 @@
 import { prisma } from "@/lib/prisma";
 
-export async function parentOwnsStudent(parentId: string, studentId: string) {
-  const link = await prisma.parentStudent.findUnique({
-    where: {
-      parentId_studentId: {
-        parentId,
-        studentId
-      }
-    },
-    select: { id: true }
-  });
-
-  return Boolean(link);
-}
-
-export async function getPublishedResultForParent(resultId: string, parentId: string) {
+export async function getPublishedResultForStudentUser(
+  resultId: string,
+  userId: string
+) {
   const result = await prisma.result.findFirst({
     where: {
       id: resultId,
       status: "PUBLISHED",
       student: {
-        parents: {
-          some: {
-            parentId
-          }
-        }
+        userId
       }
     },
     include: {

@@ -18,7 +18,14 @@ export default async function ReviewQueuePage() {
 
   const results = await prisma.result.findMany({
     where: {
-      status: { in: ["SUBMITTED", "REVIEWED", "PUBLISHED", "REJECTED"] }
+      status: { in: ["SUBMITTED", "REVIEWED", "PUBLISHED", "REJECTED"] },
+      ...(session.user.role === "PROPRIETOR" && session.user.schoolId
+        ? {
+            class: {
+              schoolId: session.user.schoolId
+            }
+          }
+        : {})
     },
     include: {
       student: true,

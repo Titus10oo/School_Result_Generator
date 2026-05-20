@@ -12,6 +12,7 @@ enum Role {
   ADMIN
   PROPRIETOR
   DIRECTOR
+  STUDENT
   PARENT
 }
 
@@ -37,29 +38,61 @@ enum AuditAction {
   CLASS_CREATED
   SUBJECT_ADDED_TO_CLASS
   STUDENT_ADDED_TO_CLASS
+  SCHOOL_ONBOARDED
+  USER_ASSIGNED_TO_SCHOOL
+  STUDENT_CREDENTIAL_CREATED
+  STUDENT_CREDENTIALS_PDF_DOWNLOADED
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  passwordHash  String
-  role          Role
-  isActive      Boolean   @default(true)
-  emailVerified DateTime?
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  role           Role
+  schoolId       String?
+  teacherClassId String?
+  isActive       Boolean   @default(true)
+  emailVerified  DateTime?
+  image          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  accounts      Account[]
-  sessions      Session[]
-  createdResults Result[] @relation("ResultCreatedBy")
-  reviewedResults Result[] @relation("ResultReviewedBy")
-  publishedResults Result[] @relation("ResultPublishedBy")
-  statusEvents ResultStatusEvent[]
-  parentStudents ParentStudent[]
-  auditLogs AuditLog[]
-  createdClassSubjects ClassSubject[]
+  accounts                Account[]
+  sessions                Session[]
+  createdResults          Result[]            @relation("ResultCreatedBy")
+  reviewedResults         Result[]            @relation("ResultReviewedBy")
+  publishedResults        Result[]            @relation("ResultPublishedBy")
+  statusEvents            ResultStatusEvent[]
+  parentStudents          ParentStudent[]
+  auditLogs               AuditLog[]
+  createdClassSubjects    ClassSubject[]
+  school                  School?             @relation("SchoolUsers", fields: [schoolId], references: [id], onDelete: SetNull)
+  teacherClassRestriction SchoolClass?        @relation("TeacherClassRestriction", fields: [teacherClassId], references: [id], onDelete: SetNull)
+  studentProfile          Student?            @relation("StudentLogin")
+
+  @@index([schoolId])
+  @@index([teacherClassId])
+}
+
+model School {
+  id                 String   @id @default(cuid())
+  name               String
+  slug               String   @unique
+  address            String?
+  email              String?
+  phone              String?
+  logoPath           String?
+  stampPath          String?
+  resultTemplatePath String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users   User[]        @relation("SchoolUsers")
+  classes SchoolClass[]
+
+  @@index([name])
 }
 
 model Account {
@@ -106,8 +139,8 @@ model AcademicYear {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  terms     Term[]
-  results   Result[]
+  terms   Term[]
+  results Result[]
 }
 
 model Term {
@@ -127,25 +160,35 @@ model Term {
 
 model SchoolClass {
   id        String   @id @default(cuid())
-  name      String   @unique
+  schoolId  String?
+  name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  students Student[]
-  results  Result[]
-  subjects ClassSubject[]
+  school             School?        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  restrictedTeachers User[]         @relation("TeacherClassRestriction")
+  students           Student[]
+  results            Result[]
+  subjects           ClassSubject[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
 }
 
 model Student {
-  id        String   @id @default(cuid())
-  firstName String
-  lastName  String
-  admissionNumber String @unique
-  classId   String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  userId          String?  @unique
+  portalEmail     String?  @unique
+  initialPassword String?
+  firstName       String
+  lastName        String
+  admissionNumber String   @unique
+  classId         String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  user    User?           @relation("StudentLogin", fields: [userId], references: [id], onDelete: SetNull)
+  class   SchoolClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
   results Result[]
   parents ParentStudent[]
 }
@@ -171,19 +214,19 @@ model Subject {
   updatedAt DateTime @updatedAt
 
   resultScores ResultSubjectScore[]
-  classes ClassSubject[]
+  classes      ClassSubject[]
 }
 
 model ClassSubject {
-  id        String   @id @default(cuid())
-  classId   String
-  subjectId String
+  id          String   @id @default(cuid())
+  classId     String
+  subjectId   String
   createdById String?
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
 
-  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  class     SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject   Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdBy User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@unique([classId, subjectId])
   @@index([classId])
@@ -191,41 +234,41 @@ model ClassSubject {
 }
 
 model Result {
-  id             String       @id @default(cuid())
-  status         ResultStatus @default(DRAFT)
-  studentId      String
-  classId        String
-  academicYearId String
-  termId         String
-  createdById    String
-  teacherRemark  String?
-  adminRemark    String?
-  generalComment String?
+  id                String       @id @default(cuid())
+  status            ResultStatus @default(DRAFT)
+  studentId         String
+  classId           String
+  academicYearId    String
+  termId            String
+  createdById       String
+  teacherRemark     String?
+  adminRemark       String?
+  generalComment    String?
   attendancePresent Int?
   attendanceTotal   Int?
-  conduct        Int?
-  nonAcademic    Json?
-  overallTotal   Int          @default(0)
-  average        Float        @default(0)
-  classRank      Int?
-  finalGrade     String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  submittedAt    DateTime?
-  reviewedAt     DateTime?
-  publishedAt    DateTime?
-  reviewedById   String?
-  publishedById  String?
-  reviewComment  String?
-  rejectionReason String?
+  conduct           Int?
+  nonAcademic       Json?
+  overallTotal      Int          @default(0)
+  average           Float        @default(0)
+  classRank         Int?
+  finalGrade        String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  publishedAt       DateTime?
+  reviewedById      String?
+  publishedById     String?
+  reviewComment     String?
+  rejectionReason   String?
 
-  student      Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  class        SchoolClass  @relation(fields: [classId], references: [id], onDelete: Restrict)
-  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
-  term         Term         @relation(fields: [termId], references: [id], onDelete: Restrict)
-  createdBy    User         @relation("ResultCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  reviewedBy   User?        @relation("ResultReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
-  publishedBy  User?        @relation("ResultPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  student      Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  class        SchoolClass          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear         @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  term         Term                 @relation(fields: [termId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation("ResultCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy   User?                @relation("ResultReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  publishedBy  User?                @relation("ResultPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
   scores       ResultSubjectScore[]
   versions     ResultVersion[]
   statusEvents ResultStatusEvent[]
@@ -236,16 +279,16 @@ model Result {
 }
 
 model ResultSubjectScore {
-  id               String   @id @default(cuid())
-  resultId         String
-  subjectId        String
-  firstTest        Int
-  secondTest       Int
-  examScore        Int
-  total            Int      @default(0)
-  grade            String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id         String   @id @default(cuid())
+  resultId   String
+  subjectId  String
+  firstTest  Int
+  secondTest Int
+  examScore  Int
+  total      Int      @default(0)
+  grade      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   result  Result  @relation(fields: [resultId], references: [id], onDelete: Cascade)
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
@@ -267,13 +310,13 @@ model ResultVersion {
 }
 
 model ResultStatusEvent {
-  id        String       @id @default(cuid())
+  id        String        @id @default(cuid())
   resultId  String
   from      ResultStatus?
   to        ResultStatus
   note      String?
   actorId   String
-  createdAt DateTime     @default(now())
+  createdAt DateTime      @default(now())
 
   result Result @relation(fields: [resultId], references: [id], onDelete: Cascade)
   actor  User   @relation(fields: [actorId], references: [id], onDelete: Restrict)

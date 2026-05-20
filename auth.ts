@@ -93,7 +93,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role
+          role: user.role,
+          schoolId: user.schoolId
         };
       }
     })
@@ -102,6 +103,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.role = user.role;
+        token.schoolId = user.schoolId;
       }
 
       return token;
@@ -109,7 +111,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub ?? "";
-        session.user.role = isRole(token.role) ? token.role : Role.PARENT;
+        session.user.role = isRole(token.role) ? token.role : Role.STUDENT;
+        session.user.schoolId =
+          typeof token.schoolId === "string" ? token.schoolId : null;
       }
 
       return session;
