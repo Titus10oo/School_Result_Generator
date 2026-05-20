@@ -7,18 +7,20 @@ import { logoutAction } from "./actions";
 
 const roleDescriptions: Record<Role, string> = {
   TEACHER: "Create and submit draft student results for review.",
-  ADMIN: "Review, manage, and publish school results.",
-  PROPRIETOR: "Oversee reviewed results and publication decisions.",
-  DIRECTOR: "Review submitted results and approve publication.",
-  PARENT: "View and download only your own child's published results."
+  ADMIN: "Onboard schools and operate as platform Super Admin.",
+  PROPRIETOR: "Manage school classes, teachers, reviews, and publication.",
+  DIRECTOR: "Legacy role now merged into Proprietor permissions.",
+  STUDENT: "View and download only your own published results.",
+  PARENT: "Legacy role replaced by student login credentials."
 };
 
 const roleDashboardHref: Record<Role, string> = {
   TEACHER: "/dashboard/teacher",
   ADMIN: "/dashboard/admin",
   PROPRIETOR: "/dashboard/proprietor",
-  DIRECTOR: "/dashboard/director",
-  PARENT: "/dashboard/parent"
+  DIRECTOR: "/dashboard/proprietor",
+  STUDENT: "/dashboard/student",
+  PARENT: "/dashboard/student"
 };
 
 export default async function DashboardPage() {
@@ -68,7 +70,7 @@ export default async function DashboardPage() {
           <div className="rounded-lg border bg-card p-5">
             <h2 className="font-semibold">Next Phase</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Phase 2 will add role dashboards and teacher draft result entry.
+              Current phase is aligning roles for multi-school operations.
             </p>
           </div>
         </section>

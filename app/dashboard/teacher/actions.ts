@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { writeAuditLog } from "@/lib/audit";
+import {
+  canActAsTeacher,
+  getTeacherClassRestriction
+} from "@/lib/auth/scope";
+import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
 import {
   calculateResultSummary,
@@ -44,16 +49,24 @@ function normalizeSubjectName(subjectName: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function studentPortalEmail(admissionNumber: string) {
+  return `${admissionNumber.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}@student.local`;
+}
+
+function initialStudentPassword(admissionNumber: string) {
+  return `${admissionNumber.trim().replace(/\s+/g, "")}!2026`;
+}
+
 export async function addSubjectToClass(
   _previousState: AddClassSubjectState,
   formData: FormData
 ): Promise<AddClassSubjectState> {
   const session = await auth();
 
-  if (!session?.user || session.user.role !== "TEACHER") {
+  if (!session?.user || !canActAsTeacher(session.user.role)) {
     return {
       ok: false,
-      message: "Only teachers can add subjects to classes."
+      message: "Only teachers or platform admins can add subjects to classes."
     };
   }
 
@@ -78,6 +91,18 @@ export async function addSubjectToClass(
     return {
       ok: false,
       message: "Selected class was not found."
+    };
+  }
+
+  const restrictedClassId = await getTeacherClassRestriction(
+    session.user.id,
+    session.user.role
+  );
+
+  if (restrictedClassId && restrictedClassId !== parsed.data.classId) {
+    return {
+      ok: false,
+      message: "You are restricted to your assigned class."
     };
   }
 
@@ -130,10 +155,10 @@ export async function addStudentToClass(
 ): Promise<AddStudentState> {
   const session = await auth();
 
-  if (!session?.user || session.user.role !== "TEACHER") {
+  if (!session?.user || !canActAsTeacher(session.user.role)) {
     return {
       ok: false,
-      message: "Only teachers can add students from this page."
+      message: "Only teachers or platform admins can add students from this page."
     };
   }
 
@@ -153,13 +178,25 @@ export async function addStudentToClass(
 
   const schoolClass = await prisma.schoolClass.findUnique({
     where: { id: parsed.data.classId },
-    select: { id: true, name: true }
+    select: { id: true, name: true, schoolId: true }
   });
 
   if (!schoolClass) {
     return {
       ok: false,
       message: "Selected class was not found."
+    };
+  }
+
+  const restrictedClassId = await getTeacherClassRestriction(
+    session.user.id,
+    session.user.role
+  );
+
+  if (restrictedClassId && restrictedClassId !== parsed.data.classId) {
+    return {
+      ok: false,
+      message: "You are restricted to your assigned class."
     };
   }
 
@@ -175,13 +212,32 @@ export async function addStudentToClass(
     };
   }
 
-  const student = await prisma.student.create({
-    data: {
-      firstName: parsed.data.firstName.trim(),
-      lastName: parsed.data.lastName.trim(),
-      admissionNumber: parsed.data.admissionNumber.trim(),
-      classId: parsed.data.classId
-    }
+  const admissionNumber = parsed.data.admissionNumber.trim();
+  const portalEmail = studentPortalEmail(admissionNumber);
+  const initialPassword = initialStudentPassword(admissionNumber);
+
+  const student = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        name: `${parsed.data.firstName.trim()} ${parsed.data.lastName.trim()}`,
+        email: portalEmail,
+        passwordHash: await hashPassword(initialPassword),
+        role: "STUDENT",
+        schoolId: schoolClass.schoolId
+      }
+    });
+
+    return tx.student.create({
+      data: {
+        firstName: parsed.data.firstName.trim(),
+        lastName: parsed.data.lastName.trim(),
+        admissionNumber,
+        classId: parsed.data.classId,
+        userId: user.id,
+        portalEmail,
+        initialPassword
+      }
+    });
   });
 
   await writeAuditLog({
@@ -192,7 +248,8 @@ export async function addStudentToClass(
     metadata: {
       classId: schoolClass.id,
       className: schoolClass.name,
-      admissionNumber: student.admissionNumber
+      admissionNumber: student.admissionNumber,
+      portalEmail
     }
   });
 
@@ -211,10 +268,10 @@ export async function saveDraftResult(
 ): Promise<SaveDraftState> {
   const session = await auth();
 
-  if (!session?.user || session.user.role !== "TEACHER") {
+  if (!session?.user || !canActAsTeacher(session.user.role)) {
     return {
       ok: false,
-      message: "Only teachers can save draft results."
+      message: "Only teachers or platform admins can save draft results."
     };
   }
 
@@ -261,6 +318,18 @@ export async function saveDraftResult(
     return {
       ok: false,
       message: "Selected student was not found."
+    };
+  }
+
+  const restrictedClassId = await getTeacherClassRestriction(
+    session.user.id,
+    session.user.role
+  );
+
+  if (restrictedClassId && restrictedClassId !== student.classId) {
+    return {
+      ok: false,
+      message: "You are restricted to your assigned class."
     };
   }
 

@@ -5,13 +5,7 @@ const prisma = new PrismaClient();
 
 const users = [
   {
-    name: "Titus Teacher",
-    email: "teacher@school.test",
-    role: Role.TEACHER,
-    password: "TeacherPass123!"
-  },
-  {
-    name: "Titus Admin",
+    name: "Titus Super Admin",
     email: "admin@school.test",
     role: Role.ADMIN,
     password: "AdminPass123!"
@@ -23,26 +17,38 @@ const users = [
     password: "ProprietorPass123!"
   },
   {
-    name: "Titus Director",
-    email: "director@school.test",
-    role: Role.DIRECTOR,
-    password: "DirectorPass123!"
-  },
-  {
-    name: "Titus Parent",
-    email: "parent@school.test",
-    role: Role.PARENT,
-    password: "ParentPass123!"
+    name: "Titus Teacher",
+    email: "teacher@school.test",
+    role: Role.TEACHER,
+    password: "TeacherPass123!"
   }
 ];
 
 async function main() {
+  const school = await prisma.school.upsert({
+    where: { slug: "ango-crystal-academy" },
+    update: {
+      name: "Ango Crystal Academy",
+      address: "Asaba",
+      logoPath: "/school-assets/ango-logo-transparent.png",
+      stampPath: "/school-assets/ango-stamp-transparent-tilted-left-60.png"
+    },
+    create: {
+      name: "Ango Crystal Academy",
+      slug: "ango-crystal-academy",
+      address: "Asaba",
+      logoPath: "/school-assets/ango-logo-transparent.png",
+      stampPath: "/school-assets/ango-stamp-transparent-tilted-left-60.png"
+    }
+  });
+
   for (const user of users) {
     await prisma.user.upsert({
       where: { email: user.email },
       update: {
         name: user.name,
         role: user.role,
+        schoolId: user.role === Role.ADMIN ? null : school.id,
         isActive: true,
         passwordHash: await hashPassword(user.password)
       },
@@ -50,6 +56,7 @@ async function main() {
         name: user.name,
         email: user.email,
         role: user.role,
+        schoolId: user.role === Role.ADMIN ? null : school.id,
         isActive: true,
         passwordHash: await hashPassword(user.password)
       }
@@ -83,9 +90,14 @@ async function main() {
   });
 
   const primaryFive = await prisma.schoolClass.upsert({
-    where: { name: "Primary 5" },
+    where: {
+      schoolId_name: {
+        schoolId: school.id,
+        name: "Primary 5"
+      }
+    },
     update: {},
-    create: { name: "Primary 5" }
+    create: { name: "Primary 5", schoolId: school.id }
   });
 
   const students = [
@@ -95,16 +107,43 @@ async function main() {
   ];
 
   for (const student of students) {
+    const portalEmail = `${student.admissionNumber.toLowerCase()}@student.local`;
+    const initialPassword = `${student.admissionNumber}!2026`;
+    const studentUser = await prisma.user.upsert({
+      where: { email: portalEmail },
+      update: {
+        name: `${student.firstName} ${student.lastName}`,
+        role: Role.STUDENT,
+        schoolId: school.id,
+        passwordHash: await hashPassword(initialPassword),
+        isActive: true
+      },
+      create: {
+        name: `${student.firstName} ${student.lastName}`,
+        email: portalEmail,
+        role: Role.STUDENT,
+        schoolId: school.id,
+        passwordHash: await hashPassword(initialPassword),
+        isActive: true
+      }
+    });
+
     await prisma.student.upsert({
       where: { admissionNumber: student.admissionNumber },
       update: {
         firstName: student.firstName,
         lastName: student.lastName,
-        classId: primaryFive.id
+        classId: primaryFive.id,
+        userId: studentUser.id,
+        portalEmail,
+        initialPassword
       },
       create: {
         ...student,
-        classId: primaryFive.id
+        classId: primaryFive.id,
+        userId: studentUser.id,
+        portalEmail,
+        initialPassword
       }
     });
   }
@@ -131,33 +170,10 @@ async function main() {
     });
   }
 
-  const parent = await prisma.user.findUnique({
-    where: { email: "parent@school.test" }
+  await prisma.user.updateMany({
+    where: { email: "teacher@school.test" },
+    data: { teacherClassId: primaryFive.id }
   });
-
-  if (parent) {
-    const seededStudents = await prisma.student.findMany({
-      where: {
-        admissionNumber: { in: students.map((student) => student.admissionNumber) }
-      }
-    });
-
-    for (const student of seededStudents) {
-      await prisma.parentStudent.upsert({
-        where: {
-          parentId_studentId: {
-            parentId: parent.id,
-            studentId: student.id
-          }
-        },
-        update: {},
-        create: {
-          parentId: parent.id,
-          studentId: student.id
-        }
-      });
-    }
-  }
 }
 
 main()

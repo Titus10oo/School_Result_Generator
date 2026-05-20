@@ -1,13 +1,14 @@
 import type { Role } from "@prisma/client";
 
 export const protectedRoutes: Record<string, Role[]> = {
-  "/dashboard/teacher": ["TEACHER"],
+  "/dashboard/teacher": ["TEACHER", "ADMIN"],
   "/dashboard/admin": ["ADMIN"],
   "/dashboard/proprietor": ["PROPRIETOR"],
-  "/dashboard/director": ["DIRECTOR"],
-  "/dashboard/parent": ["PARENT"],
-  "/dashboard/review": ["ADMIN", "PROPRIETOR", "DIRECTOR"],
-  "/dashboard": ["TEACHER", "ADMIN", "PROPRIETOR", "DIRECTOR", "PARENT"]
+  "/dashboard/director": ["PROPRIETOR", "ADMIN"],
+  "/dashboard/parent": ["STUDENT"],
+  "/dashboard/student": ["STUDENT"],
+  "/dashboard/review": ["ADMIN", "PROPRIETOR"],
+  "/dashboard": ["TEACHER", "ADMIN", "PROPRIETOR", "STUDENT"]
 };
 
 export function canAccessPath(pathname: string, role?: Role) {

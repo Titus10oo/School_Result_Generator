@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Session } from "next-auth";
 import { auth } from "@/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { isReviewerRole } from "@/lib/auth/roles";
+import { canActAsTeacher } from "@/lib/auth/scope";
 import { prisma } from "@/lib/prisma";
 import {
   calculateResultSummary,
@@ -22,11 +24,19 @@ export type WorkflowState = {
 const ok = (message: string): WorkflowState => ({ ok: true, message });
 const fail = (message: string): WorkflowState => ({ ok: false, message });
 
+function resultSchoolWhere(session: Session): {
+  class?: { schoolId: string };
+} {
+  return session.user.role === "PROPRIETOR" && session.user.schoolId
+    ? { class: { schoolId: session.user.schoolId } }
+    : {};
+}
+
 export async function submitDraftResult(formData: FormData) {
   const session = await auth();
   const resultId = String(formData.get("resultId") ?? "");
 
-  if (!session?.user || session.user.role !== "TEACHER") {
+  if (!session?.user || !canActAsTeacher(session.user.role)) {
     return;
   }
 
@@ -84,8 +94,8 @@ export async function reviewResultAction(formData: FormData) {
     return;
   }
 
-  const result = await prisma.result.findUnique({
-    where: { id: resultId },
+  const result = await prisma.result.findFirst({
+    where: { id: resultId, ...resultSchoolWhere(session) },
     select: { id: true, status: true }
   });
 
@@ -169,8 +179,8 @@ export async function publishResultAction(formData: FormData) {
     return;
   }
 
-  const result = await prisma.result.findUnique({
-    where: { id: resultId },
+  const result = await prisma.result.findFirst({
+    where: { id: resultId, ...resultSchoolWhere(session) },
     select: { id: true, status: true }
   });
 
@@ -218,11 +228,11 @@ export async function saveReviewerRemark(
   const teacherRemark = String(formData.get("teacherRemark") ?? "").trim();
 
   if (!session?.user || !isReviewerRole(session.user.role)) {
-    return fail("Only Admin, Proprietor, or Director can edit teacher remarks.");
+    return fail("Only platform admins or proprietors can edit teacher remarks.");
   }
 
-  const result = await prisma.result.findUnique({
-    where: { id: resultId },
+  const result = await prisma.result.findFirst({
+    where: { id: resultId, ...resultSchoolWhere(session) },
     select: { id: true, status: true, teacherRemark: true }
   });
 
@@ -265,7 +275,7 @@ export async function savePublishedResultEdits(
   const resultId = String(formData.get("resultId") ?? "");
 
   if (!session?.user || !isReviewerRole(session.user.role)) {
-    return fail("Only Admin, Proprietor, or Director can edit published results.");
+    return fail("Only platform admins or proprietors can edit published results.");
   }
 
   const subjectIds = formData.getAll("subjectId").map(String);
@@ -297,8 +307,8 @@ export async function savePublishedResultEdits(
     return fail(parsed.error.issues[0]?.message ?? "Please check the score edits.");
   }
 
-  const result = await prisma.result.findUnique({
-    where: { id: resultId },
+  const result = await prisma.result.findFirst({
+    where: { id: resultId, ...resultSchoolWhere(session) },
     include: { scores: true }
   });
 

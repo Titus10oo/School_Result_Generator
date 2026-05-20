@@ -13,8 +13,8 @@ export default function HomePage() {
             Manage school results securely from draft to publication.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-            Teachers, administrators, directors, proprietors, and parents use
-            separate protected access. No public registration is enabled.
+            Teachers, proprietors, platform admins, and students use separate
+            protected access. No public registration is enabled.
           </p>
           <div className="mt-8">
             <Button asChild>

@@ -1,10 +1,12 @@
 import {
   Document,
+  Image,
   Page,
   StyleSheet,
   Text,
   View
 } from "@react-pdf/renderer";
+import path from "node:path";
 
 type ReportResult = {
   student: {
@@ -39,6 +41,20 @@ type ReportCardDocumentProps = {
   result: ReportResult;
 };
 
+const schoolLogoPath = path.join(
+  process.cwd(),
+  "public",
+  "school-assets",
+  "ango-logo-transparent.png"
+);
+
+const schoolStampPath = path.join(
+  process.cwd(),
+  "public",
+  "school-assets",
+  "ango-stamp-transparent-tilted-left-60.png"
+);
+
 const styles = StyleSheet.create({
   page: {
     padding: 32,
@@ -57,7 +73,8 @@ const styles = StyleSheet.create({
   header: {
     borderBottom: "2 solid #0f766e",
     paddingBottom: 12,
-    marginBottom: 16
+    marginBottom: 16,
+    paddingRight: 92
   },
   schoolName: {
     fontSize: 22,
@@ -68,15 +85,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 11
   },
-  logoBox: {
+  logo: {
     position: "absolute",
     top: 32,
     right: 32,
-    width: 64,
-    height: 64,
-    border: "1 solid #94a3b8",
-    alignItems: "center",
-    justifyContent: "center"
+    width: 72,
+    height: 72,
+    objectFit: "contain"
   },
   section: {
     marginBottom: 14
@@ -141,6 +156,27 @@ const styles = StyleSheet.create({
     borderTop: "1 solid #0f172a",
     paddingTop: 6,
     textAlign: "center"
+  },
+  stampArea: {
+    flex: 1,
+    minHeight: 86,
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "flex-end"
+  },
+  stampImage: {
+    position: "absolute",
+    top: -34,
+    width: 112,
+    height: 112,
+    objectFit: "contain",
+    opacity: 0.82
+  },
+  stampLabel: {
+    width: "100%",
+    borderTop: "1 solid #0f172a",
+    paddingTop: 6,
+    textAlign: "center"
   }
 });
 
@@ -149,12 +185,12 @@ export function ReportCardDocument({ result }: ReportCardDocumentProps) {
     <Document title="Report Card">
       <Page size="A4" style={styles.page}>
         <Text style={styles.watermark}>PUBLISHED</Text>
-        <View style={styles.logoBox}>
-          <Text>LOGO</Text>
-        </View>
+        {/* React PDF Image does not expose browser alt text semantics. */}
+        {/* eslint-disable-next-line jsx-a11y/alt-text */}
+        <Image src={schoolLogoPath} style={styles.logo} />
 
         <View style={styles.header}>
-          <Text style={styles.schoolName}>School Result Management</Text>
+          <Text style={styles.schoolName}>Ango Crystal Academy</Text>
           <Text style={styles.subtitle}>Official Student Report Card</Text>
         </View>
 
@@ -250,7 +286,12 @@ export function ReportCardDocument({ result }: ReportCardDocumentProps) {
 
         <View style={styles.signatureRow}>
           <Text style={styles.signatureBox}>Signature</Text>
-          <Text style={styles.signatureBox}>Stamp</Text>
+          <View style={styles.stampArea}>
+            {/* React PDF Image does not expose browser alt text semantics. */}
+            {/* eslint-disable-next-line jsx-a11y/alt-text */}
+            <Image src={schoolStampPath} style={styles.stampImage} />
+            <Text style={styles.stampLabel}>Stamp</Text>
+          </View>
         </View>
       </Page>
     </Document>

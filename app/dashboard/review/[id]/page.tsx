@@ -68,6 +68,14 @@ export default async function ReviewDetailPage({
     notFound();
   }
 
+  if (
+    session.user.role === "PROPRIETOR" &&
+    session.user.schoolId &&
+    result.class.schoolId !== session.user.schoolId
+  ) {
+    notFound();
+  }
+
   const nonAcademic = readNonAcademic(result.nonAcademic);
 
   return (
@@ -241,7 +249,7 @@ export default async function ReviewDetailPage({
           <section className="rounded-lg border bg-card p-5">
             <h2 className="font-semibold">Publish result</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Publishing makes this result visible to parents in Phase 5.
+              Publishing makes this result visible to the student login account.
             </p>
             <form action={publishResultAction} className="mt-4">
               <input name="resultId" type="hidden" value={result.id} />
